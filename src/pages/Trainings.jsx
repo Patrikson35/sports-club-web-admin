@@ -1703,15 +1703,18 @@ function Trainings() {
               const directNumericId = toPositiveIntegerOrNull(rawExerciseId)
               const fallbackNumericId = numericLibraryIdByName.get(toNormalizedExerciseName(exercise?.name || '')) || null
               const resolvedNumericId = directNumericId || fallbackNumericId
+              const exerciseTitle = String(exercise?.name || '').trim()
 
-              if (!resolvedNumericId) {
-                invalidExerciseNames.push(String(exercise?.name || `Cvičenie ${index + 1}`).trim())
+              // Backend resolves exercises by name (and auto-creates missing ones),
+              // so a missing numeric id is only fatal when the exercise has no name.
+              if (!resolvedNumericId && !exerciseTitle) {
+                invalidExerciseNames.push(`Cvičenie ${index + 1}`)
                 return null
               }
 
               return {
                 exerciseId: resolvedNumericId,
-                title: String(exercise?.name || '').trim() || `Cvičenie ${index + 1}`,
+                title: exerciseTitle || `Cvičenie ${index + 1}`,
                 description: String(exercise?.focus || '').trim(),
                 duration: Math.max(1, Number(exercise?.minutes) || 0),
                 order_index: index + 1,
@@ -1758,7 +1761,7 @@ function Trainings() {
     }
 
     if (invalidExerciseNames.length > 0) {
-      setComposerError('Niektoré vybrané cvičenia sa nepodarilo spárovať s databázou cvičení. Odstráňte ich a pridajte znova cez „Pridať cvičenie“.')
+      setComposerError('Niektoré cvičenia nemajú názov, preto sa nedajú uložiť. Odstráňte ich a pridajte znova cez „Pridať cvičenie“.')
       setComposerSuccess('')
       return
     }
