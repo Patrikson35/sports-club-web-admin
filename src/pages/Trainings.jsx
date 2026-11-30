@@ -609,6 +609,13 @@ const DEFAULT_COMPOSER_SECTIONS = [
   }
 ]
 
+const resolveComposerSectionKey = (value) => {
+  const raw = String(value || '').trim().toLowerCase()
+  if (['warmup', 'prep', 'preparation', 'pripravna', '1'].includes(raw)) return 'warmup'
+  if (['finish', 'end', 'cool', 'cooldown', 'zaver', '3'].includes(raw)) return 'finish'
+  return 'main'
+}
+
 function Trainings() {
   const [trainings, setTrainings] = useState([])
   const [loading, setLoading] = useState(true)
@@ -1359,6 +1366,52 @@ function Trainings() {
     return api.getTeamTrainingSessionDetail(trainingId, training?.teamId)
   }
 
+  const resolveDetailExercisePreview = (exercise) => {
+    const direct = getExercisePreviewImage({
+      imageUrl: exercise?.imageUrl || exercise?.image_url,
+      youtubeVideoId: exercise?.youtubeVideoId || exercise?.youtube_video_id,
+      youtube: {
+        url: exercise?.youtubeUrl || exercise?.youtube_url || '',
+        videoId: exercise?.youtubeVideoId || exercise?.youtube_video_id || ''
+      }
+    })
+    if (direct) return direct
+
+    // Fallback: match the loaded exercise library by id or normalized name.
+    const idKey = String(exercise?.exerciseId || exercise?.exercise_id || '').trim()
+    const nameKey = toNormalizedExerciseName(exercise?.name || exercise?.title || '')
+    const match = (Array.isArray(availableExercises) ? availableExercises : []).find((item) => {
+      if (idKey && (String(item?.sourceExerciseId || '').trim() === idKey || String(item?.id || '').trim() === idKey)) return true
+      return Boolean(nameKey) && toNormalizedExerciseName(item?.name || item?.title) === nameKey
+    })
+    return match ? getExercisePreviewImage(match) : ''
+  }
+
+  const detailSections = useMemo(() => {
+    const exercises = Array.isArray(viewTrainingDetail?.exercises) ? viewTrainingDetail.exercises : []
+    const grouped = new Map(DEFAULT_COMPOSER_SECTIONS.map((section) => [section.id, []]))
+
+    exercises.forEach((exercise) => {
+      grouped.get(resolveComposerSectionKey(exercise?.section)).push(exercise)
+    })
+
+    grouped.forEach((list) => list.sort((a, b) => (Number(a?.order) || 0) - (Number(b?.order) || 0)))
+
+    return DEFAULT_COMPOSER_SECTIONS.map((section) => {
+      const sectionExercises = grouped.get(section.id) || []
+      const minutes = sectionExercises.reduce((sum, exercise) => sum + (Number(exercise?.duration) || 0), 0)
+      return { id: section.id, order: section.order, title: section.title, minutes, exercises: sectionExercises }
+    })
+  }, [viewTrainingDetail])
+
+  const detailTotalMinutes = useMemo(() => (
+    detailSections.reduce((sum, section) => sum + section.minutes, 0)
+  ), [detailSections])
+
+  const detailTotalExercises = useMemo(() => (
+    detailSections.reduce((sum, section) => sum + section.exercises.length, 0)
+  ), [detailSections])
+
   const handleViewTraining = async (training) => {
     const safeId = String(training?.id || '').trim()
     if (!safeId) return
@@ -1390,15 +1443,19 @@ function Trainings() {
         name: String(exercise?.name || exercise?.title || `Cvičenie ${index + 1}`).trim(),
         focus: String(exercise?.description || exercise?.notes || '').trim(),
         minutes: Math.max(1, Number(exercise?.duration || exercise?.duration_minutes || 10) || 10),
-        previewImage: '',
-        sourceExerciseId: String(exercise?.exerciseId || exercise?.exercise_id || '').trim()
+        previewImage: resolveDetailExercisePreview(exercise),
+        sourceExerciseId: String(exercise?.exerciseId || exercise?.exercise_id || '').trim(),
+        sectionKey: resolveComposerSectionKey(exercise?.section),
+        orderIndex: Number(exercise?.order) || (index + 1)
       }))
 
-      setSections(DEFAULT_COMPOSER_SECTIONS.map((section) => (
-        section.id === 'main'
-          ? { ...section, exercises: mappedExercises }
-          : { ...section, exercises: [] }
-      )))
+      setSections(DEFAULT_COMPOSER_SECTIONS.map((section) => ({
+        ...section,
+        exercises: mappedExercises
+          .filter((exercise) => exercise.sectionKey === section.id)
+          .sort((a, b) => a.orderIndex - b.orderIndex)
+          .map(({ sectionKey, orderIndex, ...exercise }) => exercise)
+      })))
 
       setSelectedTeamId(String(detail?.team?.id || training?.teamId || '').trim())
       setSessionMeta((prev) => ({
@@ -2383,20 +2440,47 @@ function Trainings() {
               Dátum: {String(viewTrainingDetail?.date || '').trim() ? new Date(String(viewTrainingDetail.date)).toLocaleDateString('cs-CZ') : '-'} | Miesto: {String(viewTrainingDetail?.location || '').trim() || '-'}
             </p>
 
-            <div className="training-detail-modal-list">
-              {(Array.isArray(viewTrainingDetail?.exercises) ? viewTrainingDetail.exercises : []).length === 0 ? (
+            {detailTotalExercises === 0 ? (
+              <div className="training-detail-modal-list">
                 <p className="unified-muted" style={{ margin: 0 }}>Tento tréning nemá žiadne cvičenia.</p>
-              ) : (
-                (Array.isArray(viewTrainingDetail?.exercises) ? viewTrainingDetail.exercises : []).map((exercise, index) => (
-                  <div key={`training-view-exercise-${index + 1}`} className="training-detail-modal-item">
-                    <strong>{index + 1}. {String(exercise?.name || exercise?.title || 'Cvičenie').trim()}</strong>
-                    <p>{String(exercise?.description || exercise?.notes || '').trim() || 'Bez popisu.'}</p>
+              </div>
+            ) : (
+              detailSections.map((section) => (
+                section.exercises.length === 0 ? null : (
+                  <div key={`training-view-section-${section.id}`} className="training-detail-section">
+                    <div className="training-detail-section-header">
+                      <span className="training-detail-section-order">{section.order}</span>
+                      <h4>{section.title}</h4>
+                      <span className="training-detail-section-minutes">Odhadovaný čas: {section.minutes} min</span>
+                    </div>
+                    <div className="training-detail-modal-list">
+                      {section.exercises.map((exercise, index) => {
+                        const previewImage = resolveDetailExercisePreview(exercise)
+                        return (
+                          <div key={`training-view-exercise-${section.id}-${index + 1}`} className="training-detail-modal-item training-detail-exercise">
+                            {previewImage
+                              ? <img className="training-detail-exercise-thumb" src={previewImage} alt="" loading="lazy" />
+                              : <span className="training-detail-exercise-thumb training-detail-exercise-thumb-fallback" aria-hidden="true">🏃</span>}
+                            <div className="training-detail-exercise-info">
+                              <strong>{String(exercise?.name || exercise?.title || 'Cvičenie').trim()}</strong>
+                              <p>{String(exercise?.description || exercise?.notes || '').trim() || 'Bez popisu.'}</p>
+                            </div>
+                            <span className="training-detail-exercise-minutes">{Number(exercise?.duration) || 0} min</span>
+                          </div>
+                        )
+                      })}
+                    </div>
                   </div>
-                ))
-              )}
-            </div>
+                )
+              ))
+            )}
 
             <div className="training-detail-modal-actions">
+              {detailTotalExercises > 0 ? (
+                <span className="training-detail-modal-summary">
+                  Celkové trvanie: <strong>{detailTotalMinutes} min</strong> | Počet cvičení: <strong>{detailTotalExercises}</strong>
+                </span>
+              ) : null}
               <button type="button" className="btn btn-secondary" onClick={() => setViewTrainingDetail(null)}>Zavrieť</button>
             </div>
           </div>
