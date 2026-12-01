@@ -1415,7 +1415,7 @@ function Trainings() {
         const description = escapeHtml(String(exercise?.description || '').trim())
         const notes = escapeHtml(String(exercise?.notes || '').trim())
         const minutes = Number(exercise?.duration) || 0
-        const preview = resolveDetailExercisePreview(exercise)
+        const preview = resolveExerciseSchemaImage(exercise)
         const sectionCell = index === 0
           ? `<td class="section-cell" rowspan="${section.exercises.length}"><span>${escapeHtml(HOSPITATION_SECTION_TITLES[section.id] || section.title)}</span></td>`
           : ''
@@ -1579,6 +1579,20 @@ function Trainings() {
       return Boolean(nameKey) && toNormalizedExerciseName(item?.name || item?.title) === nameKey
     })
     return match ? getExercisePreviewImage(match) : ''
+  }
+
+  // Sketch column of the hospitation record: only the drawn exercise schema, never a video screenshot.
+  const resolveExerciseSchemaImage = (exercise) => {
+    const direct = resolveMediaUrl(exercise?.imageUrl || exercise?.image_url || '')
+    if (direct) return direct
+
+    const idKey = String(exercise?.exerciseId || exercise?.exercise_id || '').trim()
+    const nameKey = toNormalizedExerciseName(exercise?.name || exercise?.title || '')
+    const match = (Array.isArray(availableExercises) ? availableExercises : []).find((item) => {
+      if (idKey && (String(item?.sourceExerciseId || '').trim() === idKey || String(item?.id || '').trim() === idKey)) return true
+      return Boolean(nameKey) && toNormalizedExerciseName(item?.name || item?.title) === nameKey
+    })
+    return match ? resolveMediaUrl(match?.imageUrl || '') : ''
   }
 
   const detailSections = useMemo(() => {
@@ -2677,7 +2691,7 @@ function Trainings() {
                 <tbody>
                   {detailSections.filter((section) => section.exercises.length > 0).map((section) => (
                     section.exercises.map((exercise, index) => {
-                      const previewImage = resolveDetailExercisePreview(exercise)
+                      const schemaImage = resolveExerciseSchemaImage(exercise)
                       return (
                         <tr
                           key={`hospitation-${section.id}-${index + 1}`}
@@ -2697,7 +2711,7 @@ function Trainings() {
                               : null}
                           </td>
                           <td className="training-hospitation-sketch-cell">
-                            {previewImage ? <img src={previewImage} alt="" loading="lazy" /> : null}
+                            {schemaImage ? <img src={schemaImage} alt="" loading="lazy" /> : null}
                           </td>
                           <td className="training-hospitation-notes-cell">{String(exercise?.notes || '').trim()}</td>
                           <td className="training-hospitation-minutes-cell">{Number(exercise?.duration) > 0 ? `${Number(exercise.duration)}'` : ''}</td>
@@ -2724,7 +2738,7 @@ function Trainings() {
         <div className="training-detail-modal-overlay training-exercise-detail-overlay" role="dialog" aria-modal="true" aria-label="Detail cvičenia" onClick={() => setViewExerciseDetail(null)}>
           <div className="training-detail-modal-card training-exercise-detail-card" onClick={(event) => event.stopPropagation()}>
             {(() => {
-              const previewImage = resolveDetailExercisePreview(viewExerciseDetail)
+              const previewImage = resolveExerciseSchemaImage(viewExerciseDetail) || resolveDetailExercisePreview(viewExerciseDetail)
               return previewImage
                 ? <img className="training-exercise-detail-image" src={previewImage} alt="" />
                 : null
