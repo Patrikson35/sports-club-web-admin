@@ -3180,6 +3180,8 @@ function MyClub() {
     setExerciseFormDraft({
       name: '',
       description: '',
+      variants: '',
+      coachNote: '',
       intensity: 'Stredná',
       playersCount: [],
       youtubeUrl: '',
@@ -3279,6 +3281,8 @@ function MyClub() {
     setExerciseFormDraft({
       name: String(item?.name || ''),
       description: String(item?.description || ''),
+      variants: String(item?.variants || ''),
+      coachNote: String(item?.coachNote || ''),
       intensity: String(item?.intensity || 'Stredná'),
       playersCount: normalizeExercisePlayersCount(item?.playersCount),
       youtubeUrl: String(item?.youtube?.url || ''),
@@ -3771,6 +3775,8 @@ function MyClub() {
       id: editingId || `exercise-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name: exerciseName,
       description: String(exerciseFormDraft.description || '').trim(),
+      variants: String(exerciseFormDraft.variants || '').trim(),
+      coachNote: String(exerciseFormDraft.coachNote || '').trim(),
       intensity: String(exerciseFormDraft.intensity || 'Stredná'),
       playersCount: normalizeExercisePlayersCount(exerciseFormDraft.playersCount),
       imageUrl: String(exerciseFormDraft.imageUrl || '').trim(),
@@ -7307,6 +7313,28 @@ function MyClub() {
                         />
                       </div>
 
+                      <div className="form-group">
+                        <label htmlFor="exercise-variants">Varianty</label>
+                        <textarea
+                          id="exercise-variants"
+                          value={exerciseFormDraft.variants}
+                          onChange={(event) => setExerciseFormDraft((prev) => ({ ...prev, variants: event.target.value }))}
+                          placeholder="Možné varianty a obmeny cvičenia..."
+                          rows={3}
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor="exercise-coach-note">Poznámka pre trénera</label>
+                        <textarea
+                          id="exercise-coach-note"
+                          value={exerciseFormDraft.coachNote}
+                          onChange={(event) => setExerciseFormDraft((prev) => ({ ...prev, coachNote: event.target.value }))}
+                          placeholder="Interné poznámky, na čo si dať pozor, coaching points..."
+                          rows={3}
+                        />
+                      </div>
+
                       <div className="form-row" style={{ marginBottom: 0 }}>
                         <div className="form-group">
                           <label htmlFor="exercise-intensity">Intenzita</label>
@@ -7995,6 +8023,18 @@ function MyClub() {
                         ) : (
                           <p className="manager-empty-text" style={{ margin: 0 }}>Cvičenie zatiaľ nemá popis.</p>
                         )}
+                        {String(openedExerciseDetailItem?.variants || '').trim() ? (
+                          <div className="exercise-detail-extra-block">
+                            <h5>Varianty</h5>
+                            <p>{String(openedExerciseDetailItem.variants).trim()}</p>
+                          </div>
+                        ) : null}
+                        {String(openedExerciseDetailItem?.coachNote || '').trim() ? (
+                          <div className="exercise-detail-extra-block">
+                            <h5>Poznámka pre trénera</h5>
+                            <p>{String(openedExerciseDetailItem.coachNote).trim()}</p>
+                          </div>
+                        ) : null}
                       </div>
 
                       {!isPublicExerciseSection ? (

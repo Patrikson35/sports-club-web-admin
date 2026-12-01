@@ -4700,3 +4700,23 @@ button,
     align-items: flex-start;
   }
 }
+
+/* Extra exercise fields (Varianty / Poznamka pre trenera) in detail */
+.exercise-detail-extra-block {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(93, 112, 146, 0.25);
+}
+
+.exercise-detail-extra-block h5 {
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #93a4bd;
+}
+
+.exercise-detail-extra-block p {
+  margin: 0;
+  white-space: pre-wrap;
+}

@@ -302,6 +302,8 @@ const normalizeExerciseMeta = (exercise) => {
     sourceExerciseId: resolvedSourceExerciseId,
     name: asText(source.name || source.title || source.exerciseName || 'Cvičenie'),
     focus: asText(source.focus || source.description || source.goal || source.objective || ''),
+    variants: asText(source.variants || ''),
+    coachNote: asText(source.coachNote || source.coach_note || ''),
     minutes: Number(source.minutes || source.duration || source.defaultDuration || 10) || 10,
     category: asText(source.category || source.categoryName || source.category_name || source.exercise_category || source.mainCategory || source.type || ''),
     subcategory: asText(source.subcategory || source.subcategoryName || source.subcategory_name || source.exercise_subcategory || source.skill || source.topic || ''),
@@ -515,6 +517,8 @@ const mapMyClubExerciseToLibraryItem = (item, categoryNameById = new Map()) => {
     exerciseId: source.exerciseId || source.exercise_id || source.originalExerciseId || source.baseExerciseId,
     name: source.name || source.title,
     description: source.description,
+    variants: source.variants,
+    coachNote: source.coachNote,
     duration: source.duration,
     intensity: source.intensity,
     rating: source.rating,
@@ -1599,6 +1603,20 @@ function Trainings() {
       if (schema) return schema
     }
     return ''
+  }
+
+  // "Varianty" and "Poznámka pre trénera" live on the club library item.
+  const resolveExerciseExtraFields = (exercise) => {
+    const directVariants = String(exercise?.variants || '').trim()
+    const directCoachNote = String(exercise?.coachNote || exercise?.coach_note || '').trim()
+    if (directVariants || directCoachNote) return { variants: directVariants, coachNote: directCoachNote }
+
+    for (const match of findLibraryMatches(exercise)) {
+      const variants = String(match?.variants || '').trim()
+      const coachNote = String(match?.coachNote || '').trim()
+      if (variants || coachNote) return { variants, coachNote }
+    }
+    return { variants: '', coachNote: '' }
   }
 
   const detailSections = useMemo(() => {
@@ -2757,6 +2775,25 @@ function Trainings() {
               {[String(viewExerciseDetail?.sectionTitle || '').trim(), String(viewExerciseDetail?.category || '').trim()].filter(Boolean).join(' | ') || '\u00a0'}
             </p>
             <p className="training-exercise-detail-description">{String(viewExerciseDetail?.description || '').trim() || 'Bez popisu.'}</p>
+            {(() => {
+              const extras = resolveExerciseExtraFields(viewExerciseDetail)
+              return (
+                <>
+                  {extras.variants ? (
+                    <div className="training-exercise-detail-extra">
+                      <h4>Varianty</h4>
+                      <p>{extras.variants}</p>
+                    </div>
+                  ) : null}
+                  {extras.coachNote ? (
+                    <div className="training-exercise-detail-extra">
+                      <h4>Poznámka pre trénera</h4>
+                      <p>{extras.coachNote}</p>
+                    </div>
+                  ) : null}
+                </>
+              )
+            })()}
             {String(viewExerciseDetail?.notes || '').trim()
               ? <p className="training-exercise-detail-notes"><strong>Metodická poznámka:</strong> {String(viewExerciseDetail.notes).trim()}</p>
               : null}
