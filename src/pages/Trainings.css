@@ -969,6 +969,47 @@
   white-space: nowrap;
 }
 
+.training-print-chooser-card {
+  width: min(560px, 94vw);
+}
+
+.training-print-chooser-options {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.training-print-chooser-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(93, 112, 146, 0.3);
+  border-radius: 10px;
+  background: rgba(10, 14, 23, 0.72);
+  padding: 12px;
+}
+
+.training-print-chooser-option-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.training-print-chooser-option-info strong {
+  color: #e2e8f0;
+}
+
+.training-print-chooser-option-info p {
+  margin: 4px 0 0;
+  color: #94a3b8;
+  font-size: 0.82rem;
+}
+
+.training-print-chooser-option-buttons {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+}
+
 .training-date-calendar-legend-dot {
   width: 9px;
   height: 9px;

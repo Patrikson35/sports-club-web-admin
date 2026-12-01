@@ -616,6 +616,43 @@ const resolveComposerSectionKey = (value) => {
   return 'main'
 }
 
+const escapeHtml = (value) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;')
+
+const formatDocumentDate = (value) => {
+  const raw = String(value || '').trim()
+  if (!raw) return ''
+  const parsed = new Date(raw)
+  return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString('sk-SK')
+}
+
+const buildDocumentSections = (detail) => {
+  const exercises = Array.isArray(detail?.exercises) ? detail.exercises : []
+  const grouped = new Map(DEFAULT_COMPOSER_SECTIONS.map((section) => [section.id, []]))
+
+  exercises.forEach((exercise) => {
+    grouped.get(resolveComposerSectionKey(exercise?.section)).push(exercise)
+  })
+
+  grouped.forEach((list) => list.sort((a, b) => (Number(a?.order) || 0) - (Number(b?.order) || 0)))
+
+  return DEFAULT_COMPOSER_SECTIONS.map((section) => {
+    const sectionExercises = grouped.get(section.id) || []
+    const minutes = sectionExercises.reduce((sum, exercise) => sum + (Number(exercise?.duration) || 0), 0)
+    return { id: section.id, order: section.order, title: section.title, minutes, exercises: sectionExercises }
+  })
+}
+
+const HOSPITATION_SECTION_TITLES = {
+  warmup: 'Prípravná',
+  main: 'Hlavná',
+  finish: 'Záverečná'
+}
+
 function Trainings() {
   const [trainings, setTrainings] = useState([])
   const [loading, setLoading] = useState(true)
@@ -653,6 +690,7 @@ function Trainings() {
   const [rowActionLoadingId, setRowActionLoadingId] = useState('')
   const [linkedSessionName, setLinkedSessionName] = useState('')
   const [viewTrainingDetail, setViewTrainingDetail] = useState(null)
+  const [printChooserTraining, setPrintChooserTraining] = useState(null)
   const [evidenceEntriesDraft, setEvidenceEntriesDraft] = useState({})
   const [attendanceMetricCodeById, setAttendanceMetricCodeById] = useState(new Map())
   const [trainingsDebugInfo, setTrainingsDebugInfo] = useState('')
@@ -1336,27 +1374,161 @@ function Trainings() {
     setDragOverExerciseIdBySection({})
   }
 
-  const openTrainingDocument = (detail, { autoPrint = false } = {}) => {
-    const safeName = String(detail?.name || detail?.title || 'Tréning').trim() || 'Tréning'
-    const safeDate = String(detail?.date || '').trim()
-    const safeLocation = String(detail?.location || '').trim()
-    const exercises = Array.isArray(detail?.exercises) ? detail.exercises : []
+  const buildHospitationDocumentHtml = (detail) => {
+    const safeName = escapeHtml(String(detail?.name || detail?.title || 'Tréning').trim() || 'Tréning')
+    const sections = buildDocumentSections(detail)
+    const totalMinutes = sections.reduce((sum, section) => sum + section.minutes, 0)
+    const teamLabel = [String(detail?.team?.name || '').trim(), String(detail?.team?.ageGroup || '').trim()]
+      .filter(Boolean).join(' - ')
+    const coachLabel = String(detail?.coach?.name || '').trim()
+    const dateLabel = formatDocumentDate(detail?.date)
+    const timeLabel = String(detail?.startTime || detail?.start_time || '').trim().slice(0, 5)
+    const locationLabel = String(detail?.location || '').trim()
+    const goalLabel = String(detail?.notes || '').trim()
 
-    const exercisesHtml = exercises.length > 0
-      ? exercises.map((exercise, index) => (
-          `<tr><td>${index + 1}</td><td>${String(exercise?.name || exercise?.title || '').trim()}</td><td>${String(exercise?.duration || exercise?.duration_minutes || '').trim()}</td><td>${String(exercise?.description || exercise?.notes || '').trim()}</td></tr>`
-        )).join('')
-      : '<tr><td colspan="4">Bez cvičení</td></tr>'
+    const bodyRows = sections
+      .filter((section) => section.exercises.length > 0)
+      .map((section) => section.exercises.map((exercise, index) => {
+        const name = escapeHtml(String(exercise?.name || exercise?.title || 'Cvičenie').trim())
+        const description = escapeHtml(String(exercise?.description || '').trim())
+        const notes = escapeHtml(String(exercise?.notes || '').trim())
+        const minutes = Number(exercise?.duration) || 0
+        const preview = resolveDetailExercisePreview(exercise)
+        const sectionCell = index === 0
+          ? `<td class="section-cell" rowspan="${section.exercises.length}"><span>${escapeHtml(HOSPITATION_SECTION_TITLES[section.id] || section.title)}</span></td>`
+          : ''
+
+        return `<tr>${sectionCell}
+          <td class="content-cell"><strong>${name}</strong>${description ? `<div class="content-desc">${description}</div>` : ''}</td>
+          <td class="sketch-cell">${preview ? `<img src="${escapeHtml(preview)}" alt="" />` : ''}</td>
+          <td class="notes-cell">${notes}</td>
+          <td class="minutes-cell">${minutes > 0 ? `${minutes}'` : ''}</td>
+        </tr>`
+      }).join('')).join('')
+
+    return `<!doctype html><html lang="sk"><head><meta charset="utf-8" /><title>Hospitačný záznam TJ - ${safeName}</title><style>
+      @page { size: A4 portrait; margin: 12mm; }
+      * { box-sizing: border-box; }
+      body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; padding: 20px; font-size: 12px; }
+      h1 { text-align: center; font-size: 20px; margin: 0 0 14px; letter-spacing: 0.02em; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { border: 1px solid #111; padding: 5px 7px; vertical-align: top; }
+      .meta-table { margin-bottom: 0; }
+      .meta-table td { font-size: 11px; }
+      .meta-label { font-weight: 700; white-space: nowrap; }
+      .body-table th { background: #e5e7eb; font-size: 11px; text-align: left; }
+      .section-cell { width: 26px; text-align: center; vertical-align: middle; }
+      .section-cell span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; letter-spacing: 0.04em; }
+      .content-cell strong { display: block; margin-bottom: 2px; }
+      .content-desc { color: #333; white-space: pre-wrap; }
+      .sketch-cell { width: 150px; text-align: center; }
+      .sketch-cell img { max-width: 140px; max-height: 90px; object-fit: contain; }
+      .notes-cell { width: 140px; }
+      .minutes-cell { width: 36px; text-align: center; font-weight: 700; }
+      .print-btn { position: fixed; top: 10px; right: 10px; padding: 8px 16px; background: #2563eb; color: #fff; border: 0; border-radius: 8px; font-size: 13px; cursor: pointer; }
+      @media print { .print-btn { display: none; } body { padding: 0; } }
+    </style></head><body>
+      <button type="button" class="print-btn" onclick="window.print()">Vytlačiť</button>
+      <h1>HOSPITAČNÝ ZÁZNAM TJ</h1>
+      <table class="meta-table">
+        <tr>
+          <td class="meta-label">Družstvo:</td><td>${escapeHtml(teamLabel) || '&nbsp;'}</td>
+          <td class="meta-label">Dátum:</td><td>${escapeHtml(dateLabel) || '&nbsp;'}</td>
+          <td class="meta-label">Čas:</td><td>${escapeHtml(timeLabel) || '&nbsp;'}</td>
+        </tr>
+        <tr>
+          <td class="meta-label">Cieľ:</td><td colspan="3">${goalLabel ? escapeHtml(goalLabel) : '&nbsp;'}</td>
+          <td class="meta-label">Objem (min.):</td><td>${totalMinutes}'</td>
+        </tr>
+        <tr>
+          <td class="meta-label">Tréneri:</td><td>${escapeHtml(coachLabel) || '&nbsp;'}</td>
+          <td class="meta-label">Pomôcky:</td><td>&nbsp;</td>
+          <td class="meta-label">Prostredie:</td><td>${escapeHtml(locationLabel) || '&nbsp;'}</td>
+        </tr>
+      </table>
+      <table class="body-table">
+        <thead><tr><th>Časť</th><th>Obsah - popis</th><th>Nákres</th><th>Metodické poznámky</th><th>Obj.</th></tr></thead>
+        <tbody>${bodyRows || '<tr><td colspan="5">Tréning nemá žiadne cvičenia.</td></tr>'}</tbody>
+      </table>
+    </body></html>`
+  }
+
+  const buildExerciseDetailDocumentHtml = (detail) => {
+    const safeName = escapeHtml(String(detail?.name || detail?.title || 'Tréning').trim() || 'Tréning')
+    const sections = buildDocumentSections(detail)
+    const totalMinutes = sections.reduce((sum, section) => sum + section.minutes, 0)
+    const dateLabel = formatDocumentDate(detail?.date)
+    const locationLabel = String(detail?.location || '').trim()
+
+    const sectionsHtml = sections
+      .filter((section) => section.exercises.length > 0)
+      .map((section) => {
+        const exercisesHtml = section.exercises.map((exercise) => {
+          const name = escapeHtml(String(exercise?.name || exercise?.title || 'Cvičenie').trim())
+          const description = escapeHtml(String(exercise?.description || '').trim())
+          const notes = escapeHtml(String(exercise?.notes || '').trim())
+          const category = escapeHtml(String(exercise?.category || '').trim())
+          const minutes = Number(exercise?.duration) || 0
+          const preview = resolveDetailExercisePreview(exercise)
+
+          return `<div class="exercise-card">
+            ${preview ? `<img class="exercise-image" src="${escapeHtml(preview)}" alt="" />` : ''}
+            <div class="exercise-head"><h3>${name}</h3><span class="exercise-minutes">${minutes} min</span></div>
+            ${category ? `<p class="exercise-category">${category}</p>` : ''}
+            <p class="exercise-description">${description || 'Bez popisu.'}</p>
+            ${notes ? `<p class="exercise-notes"><strong>Poznámka:</strong> ${notes}</p>` : ''}
+          </div>`
+        }).join('')
+
+        return `<section class="training-section">
+          <h2><span class="section-order">${escapeHtml(section.order)}</span> ${escapeHtml(section.title)} <span class="section-minutes">${section.minutes} min</span></h2>
+          ${exercisesHtml}
+        </section>`
+      }).join('')
+
+    return `<!doctype html><html lang="sk"><head><meta charset="utf-8" /><title>${safeName} - detail cvičení</title><style>
+      @page { size: A4 portrait; margin: 12mm; }
+      * { box-sizing: border-box; }
+      body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; padding: 24px; font-size: 13px; }
+      h1 { margin: 0 0 4px; font-size: 22px; }
+      .meta { color: #555; margin: 0 0 18px; }
+      .training-section { margin-bottom: 18px; }
+      .training-section h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; border-bottom: 2px solid #111; padding-bottom: 4px; margin: 0 0 10px; text-transform: uppercase; }
+      .section-order { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 20px; background: #111; color: #fff; border-radius: 4px; font-size: 11px; }
+      .section-minutes { margin-left: auto; font-size: 12px; color: #555; font-weight: 400; }
+      .exercise-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 12px; page-break-inside: avoid; }
+      .exercise-image { display: block; max-width: 100%; max-height: 300px; object-fit: contain; margin: 0 auto 10px; border-radius: 8px; }
+      .exercise-head { display: flex; align-items: center; gap: 10px; }
+      .exercise-head h3 { margin: 0; font-size: 15px; }
+      .exercise-minutes { margin-left: auto; border: 1px solid #111; border-radius: 6px; padding: 2px 8px; font-weight: 700; white-space: nowrap; }
+      .exercise-category { margin: 4px 0 0; color: #555; font-size: 11px; text-transform: uppercase; }
+      .exercise-description { margin: 8px 0 0; white-space: pre-wrap; }
+      .exercise-notes { margin: 6px 0 0; color: #333; }
+      .print-btn { position: fixed; top: 10px; right: 10px; padding: 8px 16px; background: #2563eb; color: #fff; border: 0; border-radius: 8px; font-size: 13px; cursor: pointer; }
+      @media print { .print-btn { display: none; } body { padding: 0; } }
+    </style></head><body>
+      <button type="button" class="print-btn" onclick="window.print()">Vytlačiť</button>
+      <h1>${safeName}</h1>
+      <p class="meta">Dátum: ${escapeHtml(dateLabel) || '-'} | Miesto: ${escapeHtml(locationLabel) || '-'} | Celkové trvanie: ${totalMinutes} min</p>
+      ${sectionsHtml || '<p>Tréning nemá žiadne cvičenia.</p>'}
+    </body></html>`
+  }
+
+  const openTrainingDocument = (detail, { form = 'exercises', autoPrint = false } = {}) => {
+    const html = form === 'hospitation'
+      ? buildHospitationDocumentHtml(detail)
+      : buildExerciseDetailDocumentHtml(detail)
 
     const popup = window.open('', '_blank', 'noopener,noreferrer,width=1024,height=760')
     if (!popup) return
 
-    popup.document.write(`<!doctype html><html><head><meta charset="utf-8" /><title>${safeName}</title><style>body{font-family:Arial,sans-serif;padding:24px}h1{margin:0 0 12px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #d1d5db;padding:8px;text-align:left}th{background:#f3f4f6} .meta{margin:0 0 8px;color:#334155}</style></head><body><h1>${safeName}</h1><p class="meta">Dátum: ${safeDate || '-'} | Miesto: ${safeLocation || '-'}</p><table><thead><tr><th>#</th><th>Cvičenie</th><th>Trvanie</th><th>Poznámka</th></tr></thead><tbody>${exercisesHtml}</tbody></table></body></html>`)
+    popup.document.write(html)
     popup.document.close()
 
     if (autoPrint) {
       popup.focus()
-      popup.print()
+      // Let external images (YouTube thumbnails) load before the print dialog.
+      popup.setTimeout(() => popup.print(), 600)
     }
   }
 
@@ -1497,14 +1669,23 @@ function Trainings() {
     }
   }
 
-  const handlePrintTraining = async (training) => {
+  const handlePrintTraining = (training) => {
     const safeId = String(training?.id || '').trim()
     if (!safeId) return
+    setPrintChooserTraining(training)
+  }
+
+  const handlePrintChooserAction = async (form, autoPrint) => {
+    const training = printChooserTraining
+    const safeId = String(training?.id || '').trim()
+    if (!safeId) return
+
+    setPrintChooserTraining(null)
 
     try {
       setRowActionLoadingId(`print-${safeId}`)
       const detail = await loadTrainingDetail(training)
-      openTrainingDocument(detail, { autoPrint: true })
+      openTrainingDocument(detail, { form, autoPrint })
     } catch (error) {
       const message = String(error?.payload?.error || error?.payload?.message || error?.message || '').trim()
       setComposerError(message || 'Tréning sa nepodarilo vytlačiť.')
@@ -2481,7 +2662,45 @@ function Trainings() {
                   Celkové trvanie: <strong>{detailTotalMinutes} min</strong> | Počet cvičení: <strong>{detailTotalExercises}</strong>
                 </span>
               ) : null}
+              <button type="button" className="btn btn-secondary" onClick={() => openTrainingDocument(viewTrainingDetail, { form: 'hospitation' })}>Hospitačný záznam</button>
+              <button type="button" className="btn btn-secondary" onClick={() => openTrainingDocument(viewTrainingDetail, { form: 'exercises' })}>Detail cvičení</button>
               <button type="button" className="btn btn-secondary" onClick={() => setViewTrainingDetail(null)}>Zavrieť</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {printChooserTraining ? (
+        <div className="training-detail-modal-overlay" role="dialog" aria-modal="true" aria-label="Výber formy tlače" onClick={() => setPrintChooserTraining(null)}>
+          <div className="training-detail-modal-card training-print-chooser-card" onClick={(event) => event.stopPropagation()}>
+            <h3>Zobraziť / tlačiť tréning</h3>
+            <p className="unified-muted" style={{ marginTop: 4 }}>Vyber formu dokumentu pre „{String(printChooserTraining?.name || printChooserTraining?.title || 'tréning')}".</p>
+
+            <div className="training-print-chooser-options">
+              <div className="training-print-chooser-option">
+                <div className="training-print-chooser-option-info">
+                  <strong>1. Hospitačná tréningová jednotka</strong>
+                  <p>Prehľadná A4 tabuľka: časti tréningu, obsah, nákres, metodické poznámky a minutáž.</p>
+                </div>
+                <div className="training-print-chooser-option-buttons">
+                  <button type="button" className="btn btn-secondary" onClick={() => handlePrintChooserAction('hospitation', false)}>Zobraziť</button>
+                  <button type="button" className="btn btn-primary" onClick={() => handlePrintChooserAction('hospitation', true)}>Tlačiť</button>
+                </div>
+              </div>
+              <div className="training-print-chooser-option">
+                <div className="training-print-chooser-option-info">
+                  <strong>2. Detail cvičení</strong>
+                  <p>Podrobný popis každého cvičenia s veľkým obrázkom alebo schémou.</p>
+                </div>
+                <div className="training-print-chooser-option-buttons">
+                  <button type="button" className="btn btn-secondary" onClick={() => handlePrintChooserAction('exercises', false)}>Zobraziť</button>
+                  <button type="button" className="btn btn-primary" onClick={() => handlePrintChooserAction('exercises', true)}>Tlačiť</button>
+                </div>
+              </div>
+            </div>
+
+            <div className="training-detail-modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setPrintChooserTraining(null)}>Zavrieť</button>
             </div>
           </div>
         </div>
