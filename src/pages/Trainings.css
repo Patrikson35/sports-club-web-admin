@@ -1010,6 +1010,169 @@
   gap: 8px;
 }
 
+/* In-app hospitation view (paper look) */
+.training-hospitation-card {
+  width: min(860px, 96vw);
+  background: #ffffff;
+  color: #111827;
+  border-color: rgba(15, 23, 42, 0.4);
+}
+
+.training-hospitation-card h3.training-hospitation-title {
+  margin: 0 0 12px;
+  text-align: center;
+  color: #111827;
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+}
+
+.training-hospitation-meta,
+.training-hospitation-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  color: #111827;
+}
+
+.training-hospitation-meta td,
+.training-hospitation-table th,
+.training-hospitation-table td {
+  border: 1px solid #111827;
+  padding: 5px 8px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.training-hospitation-label {
+  font-weight: 700;
+  white-space: nowrap;
+  width: 1%;
+}
+
+.training-hospitation-table th {
+  background: #e5e7eb;
+  font-size: 0.78rem;
+}
+
+.training-hospitation-row {
+  cursor: pointer;
+}
+
+.training-hospitation-row:hover td {
+  background: #eff6ff;
+}
+
+.training-hospitation-section-cell {
+  width: 30px;
+  text-align: center !important;
+  vertical-align: middle !important;
+  background: #fff;
+}
+
+.training-hospitation-section-cell span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.training-hospitation-content-cell strong {
+  display: block;
+  margin-bottom: 2px;
+  color: #111827;
+}
+
+.training-hospitation-desc {
+  color: #374151;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.training-hospitation-sketch-cell {
+  width: 130px;
+  text-align: center !important;
+}
+
+.training-hospitation-sketch-cell img {
+  max-width: 120px;
+  max-height: 76px;
+  object-fit: contain;
+}
+
+.training-hospitation-notes-cell {
+  width: 130px;
+}
+
+.training-hospitation-minutes-cell {
+  width: 40px;
+  text-align: center !important;
+  font-weight: 700;
+}
+
+.training-hospitation-empty {
+  margin: 12px 0 0;
+  color: #6b7280;
+}
+
+.training-hospitation-hint {
+  margin: 8px 0 0;
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-style: italic;
+}
+
+/* Exercise detail modal (opened from hospitation view) */
+.training-exercise-detail-overlay {
+  z-index: 1600;
+}
+
+.training-exercise-detail-card {
+  width: min(640px, 94vw);
+}
+
+.training-exercise-detail-image {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  margin: 0 auto 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(93, 112, 146, 0.35);
+  background: rgba(10, 14, 23, 0.72);
+}
+
+.training-exercise-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.training-exercise-detail-head h3 {
+  margin: 0;
+  flex: 1 1 auto;
+}
+
+.training-exercise-detail-meta {
+  margin: 4px 0 0;
+  text-transform: uppercase;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+}
+
+.training-exercise-detail-description {
+  margin: 10px 0 0;
+  color: #cbd5e1;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.training-exercise-detail-notes {
+  margin: 8px 0 0;
+  color: #94a3b8;
+}
+
 .training-date-calendar-legend-dot {
   width: 9px;
   height: 9px;

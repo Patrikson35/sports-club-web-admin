@@ -690,6 +690,7 @@ function Trainings() {
   const [rowActionLoadingId, setRowActionLoadingId] = useState('')
   const [linkedSessionName, setLinkedSessionName] = useState('')
   const [viewTrainingDetail, setViewTrainingDetail] = useState(null)
+  const [viewExerciseDetail, setViewExerciseDetail] = useState(null)
   const [printChooserTraining, setPrintChooserTraining] = useState(null)
   const [evidenceEntriesDraft, setEvidenceEntriesDraft] = useState({})
   const [attendanceMetricCodeById, setAttendanceMetricCodeById] = useState(new Map())
@@ -2614,57 +2615,112 @@ function Trainings() {
       ) : null}
 
       {viewTrainingDetail ? (
-        <div className="training-detail-modal-overlay" role="dialog" aria-modal="true" aria-label="Detail tréningu" onClick={() => setViewTrainingDetail(null)}>
-          <div className="training-detail-modal-card" onClick={(event) => event.stopPropagation()}>
-            <h3>{String(viewTrainingDetail?.name || viewTrainingDetail?.title || 'Detail tréningu')}</h3>
-            <p className="unified-muted" style={{ marginTop: 4 }}>
-              Dátum: {String(viewTrainingDetail?.date || '').trim() ? new Date(String(viewTrainingDetail.date)).toLocaleDateString('cs-CZ') : '-'} | Miesto: {String(viewTrainingDetail?.location || '').trim() || '-'}
-            </p>
+        <div className="training-detail-modal-overlay" role="dialog" aria-modal="true" aria-label="Hospitačný záznam TJ" onClick={() => { setViewExerciseDetail(null); setViewTrainingDetail(null) }}>
+          <div className="training-detail-modal-card training-hospitation-card" onClick={(event) => event.stopPropagation()}>
+            <h3 className="training-hospitation-title">HOSPITAČNÝ ZÁZNAM TJ</h3>
+
+            <table className="training-hospitation-meta">
+              <tbody>
+                <tr>
+                  <td className="training-hospitation-label">Družstvo:</td>
+                  <td>{[String(viewTrainingDetail?.team?.name || '').trim(), String(viewTrainingDetail?.team?.ageGroup || '').trim()].filter(Boolean).join(' - ') || '\u00a0'}</td>
+                  <td className="training-hospitation-label">Dátum:</td>
+                  <td>{String(viewTrainingDetail?.date || '').trim() ? new Date(String(viewTrainingDetail.date)).toLocaleDateString('sk-SK') : '\u00a0'}</td>
+                  <td className="training-hospitation-label">Čas:</td>
+                  <td>{String(viewTrainingDetail?.startTime || viewTrainingDetail?.start_time || '').trim().slice(0, 5) || '\u00a0'}</td>
+                </tr>
+                <tr>
+                  <td className="training-hospitation-label">Cieľ:</td>
+                  <td colSpan={3}>{String(viewTrainingDetail?.notes || '').trim() || '\u00a0'}</td>
+                  <td className="training-hospitation-label">Objem (min.):</td>
+                  <td>{detailTotalMinutes}'</td>
+                </tr>
+                <tr>
+                  <td className="training-hospitation-label">Tréneri:</td>
+                  <td>{String(viewTrainingDetail?.coach?.name || '').trim() || '\u00a0'}</td>
+                  <td className="training-hospitation-label">Pomôcky:</td>
+                  <td>{'\u00a0'}</td>
+                  <td className="training-hospitation-label">Prostredie:</td>
+                  <td>{String(viewTrainingDetail?.location || '').trim() || '\u00a0'}</td>
+                </tr>
+              </tbody>
+            </table>
 
             {detailTotalExercises === 0 ? (
-              <div className="training-detail-modal-list">
-                <p className="unified-muted" style={{ margin: 0 }}>Tento tréning nemá žiadne cvičenia.</p>
-              </div>
+              <p className="training-hospitation-empty">Tento tréning nemá žiadne cvičenia.</p>
             ) : (
-              detailSections.map((section) => (
-                section.exercises.length === 0 ? null : (
-                  <div key={`training-view-section-${section.id}`} className="training-detail-section">
-                    <div className="training-detail-section-header">
-                      <span className="training-detail-section-order">{section.order}</span>
-                      <h4>{section.title}</h4>
-                      <span className="training-detail-section-minutes">Odhadovaný čas: {section.minutes} min</span>
-                    </div>
-                    <div className="training-detail-modal-list">
-                      {section.exercises.map((exercise, index) => {
-                        const previewImage = resolveDetailExercisePreview(exercise)
-                        return (
-                          <div key={`training-view-exercise-${section.id}-${index + 1}`} className="training-detail-modal-item training-detail-exercise">
-                            {previewImage
-                              ? <img className="training-detail-exercise-thumb" src={previewImage} alt="" loading="lazy" />
-                              : <span className="training-detail-exercise-thumb training-detail-exercise-thumb-fallback" aria-hidden="true">🏃</span>}
-                            <div className="training-detail-exercise-info">
-                              <strong>{String(exercise?.name || exercise?.title || 'Cvičenie').trim()}</strong>
-                              <p>{String(exercise?.description || exercise?.notes || '').trim() || 'Bez popisu.'}</p>
-                            </div>
-                            <span className="training-detail-exercise-minutes">{Number(exercise?.duration) || 0} min</span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              ))
+              <table className="training-hospitation-table">
+                <thead>
+                  <tr><th>Časť</th><th>Obsah - popis</th><th>Nákres</th><th>Metodické poznámky</th><th>Obj.</th></tr>
+                </thead>
+                <tbody>
+                  {detailSections.filter((section) => section.exercises.length > 0).map((section) => (
+                    section.exercises.map((exercise, index) => {
+                      const previewImage = resolveDetailExercisePreview(exercise)
+                      return (
+                        <tr
+                          key={`hospitation-${section.id}-${index + 1}`}
+                          className="training-hospitation-row"
+                          title="Klikni pre detail cvičenia"
+                          onClick={() => setViewExerciseDetail({ ...exercise, sectionTitle: section.title })}
+                        >
+                          {index === 0 ? (
+                            <td className="training-hospitation-section-cell" rowSpan={section.exercises.length}>
+                              <span>{HOSPITATION_SECTION_TITLES[section.id] || section.title}</span>
+                            </td>
+                          ) : null}
+                          <td className="training-hospitation-content-cell">
+                            <strong>{String(exercise?.name || exercise?.title || 'Cvičenie').trim()}</strong>
+                            {String(exercise?.description || '').trim()
+                              ? <div className="training-hospitation-desc">{String(exercise.description).trim()}</div>
+                              : null}
+                          </td>
+                          <td className="training-hospitation-sketch-cell">
+                            {previewImage ? <img src={previewImage} alt="" loading="lazy" /> : null}
+                          </td>
+                          <td className="training-hospitation-notes-cell">{String(exercise?.notes || '').trim()}</td>
+                          <td className="training-hospitation-minutes-cell">{Number(exercise?.duration) > 0 ? `${Number(exercise.duration)}'` : ''}</td>
+                        </tr>
+                      )
+                    })
+                  ))}
+                </tbody>
+              </table>
             )}
 
+            <p className="training-hospitation-hint">Kliknutím na cvičenie zobrazíš jeho detail.</p>
+
             <div className="training-detail-modal-actions">
-              {detailTotalExercises > 0 ? (
-                <span className="training-detail-modal-summary">
-                  Celkové trvanie: <strong>{detailTotalMinutes} min</strong> | Počet cvičení: <strong>{detailTotalExercises}</strong>
-                </span>
-              ) : null}
-              <button type="button" className="btn btn-secondary" onClick={() => openTrainingDocument(viewTrainingDetail, { form: 'hospitation' })}>Hospitačný záznam</button>
-              <button type="button" className="btn btn-secondary" onClick={() => openTrainingDocument(viewTrainingDetail, { form: 'exercises' })}>Detail cvičení</button>
-              <button type="button" className="btn btn-secondary" onClick={() => setViewTrainingDetail(null)}>Zavrieť</button>
+              <button type="button" className="btn btn-secondary" onClick={() => openTrainingDocument(viewTrainingDetail, { form: 'hospitation', autoPrint: true })}>Tlačiť hospitačnú TJ</button>
+              <button type="button" className="btn btn-secondary" onClick={() => openTrainingDocument(viewTrainingDetail, { form: 'exercises', autoPrint: true })}>Tlačiť detail cvičení</button>
+              <button type="button" className="btn btn-secondary" onClick={() => { setViewExerciseDetail(null); setViewTrainingDetail(null) }}>Zavrieť</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {viewExerciseDetail ? (
+        <div className="training-detail-modal-overlay training-exercise-detail-overlay" role="dialog" aria-modal="true" aria-label="Detail cvičenia" onClick={() => setViewExerciseDetail(null)}>
+          <div className="training-detail-modal-card training-exercise-detail-card" onClick={(event) => event.stopPropagation()}>
+            {(() => {
+              const previewImage = resolveDetailExercisePreview(viewExerciseDetail)
+              return previewImage
+                ? <img className="training-exercise-detail-image" src={previewImage} alt="" />
+                : null
+            })()}
+            <div className="training-exercise-detail-head">
+              <h3>{String(viewExerciseDetail?.name || viewExerciseDetail?.title || 'Cvičenie').trim()}</h3>
+              <span className="training-detail-exercise-minutes">{Number(viewExerciseDetail?.duration) || 0} min</span>
+            </div>
+            <p className="unified-muted training-exercise-detail-meta">
+              {[String(viewExerciseDetail?.sectionTitle || '').trim(), String(viewExerciseDetail?.category || '').trim()].filter(Boolean).join(' | ') || '\u00a0'}
+            </p>
+            <p className="training-exercise-detail-description">{String(viewExerciseDetail?.description || '').trim() || 'Bez popisu.'}</p>
+            {String(viewExerciseDetail?.notes || '').trim()
+              ? <p className="training-exercise-detail-notes"><strong>Metodická poznámka:</strong> {String(viewExerciseDetail.notes).trim()}</p>
+              : null}
+            <div className="training-detail-modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setViewExerciseDetail(null)}>Späť na hospitačnú TJ</button>
             </div>
           </div>
         </div>
