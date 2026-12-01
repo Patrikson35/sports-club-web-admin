@@ -1560,6 +1560,15 @@ function Trainings() {
     return api.getTeamTrainingSessionDetail(trainingId, training?.teamId)
   }
 
+  const findLibraryMatches = (exercise) => {
+    const idKey = String(exercise?.exerciseId || exercise?.exercise_id || '').trim()
+    const nameKey = toNormalizedExerciseName(exercise?.name || exercise?.title || '')
+    return (Array.isArray(availableExercises) ? availableExercises : []).filter((item) => {
+      if (idKey && (String(item?.sourceExerciseId || '').trim() === idKey || String(item?.id || '').trim() === idKey)) return true
+      return Boolean(nameKey) && toNormalizedExerciseName(item?.name || item?.title) === nameKey
+    })
+  }
+
   const resolveDetailExercisePreview = (exercise) => {
     const direct = getExercisePreviewImage({
       imageUrl: exercise?.imageUrl || exercise?.image_url,
@@ -1571,14 +1580,13 @@ function Trainings() {
     })
     if (direct) return direct
 
-    // Fallback: match the loaded exercise library by id or normalized name.
-    const idKey = String(exercise?.exerciseId || exercise?.exercise_id || '').trim()
-    const nameKey = toNormalizedExerciseName(exercise?.name || exercise?.title || '')
-    const match = (Array.isArray(availableExercises) ? availableExercises : []).find((item) => {
-      if (idKey && (String(item?.sourceExerciseId || '').trim() === idKey || String(item?.id || '').trim() === idKey)) return true
-      return Boolean(nameKey) && toNormalizedExerciseName(item?.name || item?.title) === nameKey
-    })
-    return match ? getExercisePreviewImage(match) : ''
+    // Fallback: the same exercise may exist in several library sources
+    // (DB record + club item); prefer the first match that has any preview.
+    for (const match of findLibraryMatches(exercise)) {
+      const preview = getExercisePreviewImage(match)
+      if (preview) return preview
+    }
+    return ''
   }
 
   // Sketch column of the hospitation record: only the drawn exercise schema, never a video screenshot.
@@ -1586,13 +1594,11 @@ function Trainings() {
     const direct = resolveMediaUrl(exercise?.imageUrl || exercise?.image_url || '')
     if (direct) return direct
 
-    const idKey = String(exercise?.exerciseId || exercise?.exercise_id || '').trim()
-    const nameKey = toNormalizedExerciseName(exercise?.name || exercise?.title || '')
-    const match = (Array.isArray(availableExercises) ? availableExercises : []).find((item) => {
-      if (idKey && (String(item?.sourceExerciseId || '').trim() === idKey || String(item?.id || '').trim() === idKey)) return true
-      return Boolean(nameKey) && toNormalizedExerciseName(item?.name || item?.title) === nameKey
-    })
-    return match ? resolveMediaUrl(match?.imageUrl || '') : ''
+    for (const match of findLibraryMatches(exercise)) {
+      const schema = resolveMediaUrl(match?.imageUrl || '')
+      if (schema) return schema
+    }
+    return ''
   }
 
   const detailSections = useMemo(() => {
