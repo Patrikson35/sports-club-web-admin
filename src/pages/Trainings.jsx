@@ -653,6 +653,24 @@ const HOSPITATION_SECTION_TITLES = {
   finish: 'Záverečná'
 }
 
+const resolveHospitationTitle = (detail) => {
+  const name = String(detail?.name || detail?.title || '').trim()
+  return name ? `HOSPITAČNÝ ZÁZNAM ${name.toUpperCase()}` : 'HOSPITAČNÝ ZÁZNAM TJ'
+}
+
+const resolveHospitationTeamLabel = (detail, fallbackClubName = '') => {
+  const clubName = String(detail?.team?.clubName || '').trim() || String(fallbackClubName || '').trim()
+  const category = String(detail?.team?.ageGroup || '').trim() || String(detail?.team?.name || '').trim()
+  return [clubName, category].filter(Boolean).join(' - ')
+}
+
+const resolveHospitationCoachesLabel = (detail) => {
+  const coaches = Array.isArray(detail?.team?.coaches) ? detail.team.coaches : []
+  const names = coaches.map((coach) => String(coach?.name || '').trim()).filter(Boolean)
+  if (names.length > 0) return names.join(', ')
+  return String(detail?.coach?.name || '').trim()
+}
+
 function Trainings() {
   const [trainings, setTrainings] = useState([])
   const [loading, setLoading] = useState(true)
@@ -667,6 +685,7 @@ function Trainings() {
   const [isTimeClockOpen, setIsTimeClockOpen] = useState(false)
   const [isDateCalendarOpen, setIsDateCalendarOpen] = useState(false)
   const [availableExercises, setAvailableExercises] = useState([])
+  const [clubName, setClubName] = useState('')
   const [categorySubcategoriesByName, setCategorySubcategoriesByName] = useState({})
   const [exerciseFiltersBySection, setExerciseFiltersBySection] = useState({})
   const [selectedExerciseIdBySection, setSelectedExerciseIdBySection] = useState({})
@@ -730,6 +749,8 @@ function Trainings() {
       try {
         const myClubResponse = await api.getMyClub()
         if (!isMounted) return
+
+        setClubName(String(myClubResponse?.name || '').trim())
 
         addCategoryDefinitionsToMap(myClubResponse?.exerciseCategories, categoryDefinitionMap)
 
@@ -1377,11 +1398,11 @@ function Trainings() {
 
   const buildHospitationDocumentHtml = (detail) => {
     const safeName = escapeHtml(String(detail?.name || detail?.title || 'Tréning').trim() || 'Tréning')
+    const documentTitle = escapeHtml(resolveHospitationTitle(detail))
     const sections = buildDocumentSections(detail)
     const totalMinutes = sections.reduce((sum, section) => sum + section.minutes, 0)
-    const teamLabel = [String(detail?.team?.name || '').trim(), String(detail?.team?.ageGroup || '').trim()]
-      .filter(Boolean).join(' - ')
-    const coachLabel = String(detail?.coach?.name || '').trim()
+    const teamLabel = resolveHospitationTeamLabel(detail, clubName)
+    const coachLabel = resolveHospitationCoachesLabel(detail)
     const dateLabel = formatDocumentDate(detail?.date)
     const timeLabel = String(detail?.startTime || detail?.start_time || '').trim().slice(0, 5)
     const locationLabel = String(detail?.location || '').trim()
@@ -1430,7 +1451,7 @@ function Trainings() {
       @media print { .print-btn { display: none; } body { padding: 0; } }
     </style></head><body>
       <button type="button" class="print-btn" onclick="window.print()">Vytlačiť</button>
-      <h1>HOSPITAČNÝ ZÁZNAM TJ</h1>
+      <h1>${documentTitle}</h1>
       <table class="meta-table">
         <tr>
           <td class="meta-label">Družstvo:</td><td>${escapeHtml(teamLabel) || '&nbsp;'}</td>
@@ -2617,13 +2638,13 @@ function Trainings() {
       {viewTrainingDetail ? (
         <div className="training-detail-modal-overlay" role="dialog" aria-modal="true" aria-label="Hospitačný záznam TJ" onClick={() => { setViewExerciseDetail(null); setViewTrainingDetail(null) }}>
           <div className="training-detail-modal-card training-hospitation-card" onClick={(event) => event.stopPropagation()}>
-            <h3 className="training-hospitation-title">HOSPITAČNÝ ZÁZNAM TJ</h3>
+            <h3 className="training-hospitation-title">{resolveHospitationTitle(viewTrainingDetail)}</h3>
 
             <table className="training-hospitation-meta">
               <tbody>
                 <tr>
                   <td className="training-hospitation-label">Družstvo:</td>
-                  <td>{[String(viewTrainingDetail?.team?.name || '').trim(), String(viewTrainingDetail?.team?.ageGroup || '').trim()].filter(Boolean).join(' - ') || '\u00a0'}</td>
+                  <td>{resolveHospitationTeamLabel(viewTrainingDetail, clubName) || '\u00a0'}</td>
                   <td className="training-hospitation-label">Dátum:</td>
                   <td>{String(viewTrainingDetail?.date || '').trim() ? new Date(String(viewTrainingDetail.date)).toLocaleDateString('sk-SK') : '\u00a0'}</td>
                   <td className="training-hospitation-label">Čas:</td>
@@ -2637,7 +2658,7 @@ function Trainings() {
                 </tr>
                 <tr>
                   <td className="training-hospitation-label">Tréneri:</td>
-                  <td>{String(viewTrainingDetail?.coach?.name || '').trim() || '\u00a0'}</td>
+                  <td>{resolveHospitationCoachesLabel(viewTrainingDetail) || '\u00a0'}</td>
                   <td className="training-hospitation-label">Pomôcky:</td>
                   <td>{'\u00a0'}</td>
                   <td className="training-hospitation-label">Prostredie:</td>
